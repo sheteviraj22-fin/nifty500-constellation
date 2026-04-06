@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nifty 500 — The Constellation</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#020b1a;overflow:hidden;font-family:'Syne',sans-serif}
+#canvas{display:block;cursor:grab;width:100%;height:100%}
+#canvas.dragging{cursor:grabbing}
+#hud{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10}
+
+/* Header */
+#header{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:18px 22px;background:linear-gradient(180deg,rgba(2,11,26,.92) 0%,transparent 100%);pointer-events:none}
+.h-left .h1{font-size:13px;font-weight:700;color:rgba(255,255,255,.9);letter-spacing:.1em}
+.h-left .h2{font-size:9px;color:rgba(255,255,255,.25);letter-spacing:.16em;margin-top:4px;font-family:'Space Mono',monospace}
+.h-right{text-align:right}
+.h-right .hv{font-size:22px;font-weight:700;color:#f0b429;font-family:'Space Mono',monospace;letter-spacing:-.01em}
+.h-right .hc{font-size:11px;font-family:'Space Mono',monospace;margin-top:2px}
+.h-right .hl{font-size:8px;color:rgba(255,255,255,.2);letter-spacing:.16em;margin-top:3px}
+.green{color:#4ade80}.red{color:#f87171}
+
+/* Tooltip */
+#ttp{position:fixed;pointer-events:none;opacity:0;transition:opacity .12s,transform .12s;z-index:100;background:rgba(3,10,28,.97);border:0.5px solid rgba(255,255,255,.16);border-radius:12px;padding:14px 16px;min-width:210px;transform:translateY(4px)}
+#ttp.show{opacity:1;transform:translateY(0)}
+.tt-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+.tt-tk{font-size:18px;font-weight:700;letter-spacing:.05em}
+.tt-sec-badge{font-size:9px;padding:3px 8px;border-radius:20px;font-weight:600;letter-spacing:.06em;margin-top:3px}
+.tt-nm{font-size:10px;color:rgba(255,255,255,.3);font-family:'Space Mono',monospace;margin-bottom:10px;letter-spacing:.03em}
+.tt-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.tt-cell{background:rgba(255,255,255,.04);border-radius:6px;padding:7px 9px}
+.tt-cl{font-size:8px;color:#94a3b8;letter-spacing:.08em;margin-bottom:3px;font-family:'Space Mono',monospace}
+.tt-cv{font-size:13px;color:#e2e8f0;font-weight:600;font-family:'Space Mono',monospace}
+.tt-perf-bar{height:3px;border-radius:2px;background:rgba(255,255,255,.07);overflow:hidden}
+.tt-perf-fill{height:100%;border-radius:2px;transition:width .4s ease}
+
+/* Controls bottom */
+#bottom-bar{position:fixed;bottom:0;left:0;right:0;padding:12px 18px 16px;background:linear-gradient(0deg,rgba(2,11,26,.95) 0%,transparent 100%);pointer-events:all;display:flex;flex-direction:column;gap:8px;align-items:center}
+#sector-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.spill{border:0.5px solid rgba(255,255,255,.1);color:rgba(255,255,255,.3);font-size:9px;padding:3px 10px;border-radius:20px;cursor:pointer;transition:all .15s;letter-spacing:.05em;background:rgba(255,255,255,.03);font-family:'Syne',sans-serif}
+.spill:hover{background:rgba(255,255,255,.08);color:#fff}
+.spill.on{background:rgba(255,255,255,.06)}
+#ctrl-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.cbtn{border:0.5px solid rgba(255,255,255,.12);color:rgba(255,255,255,.5);font-size:10px;padding:5px 14px;border-radius:20px;cursor:pointer;background:rgba(255,255,255,.04);font-family:'Syne',sans-serif;transition:all .15s;letter-spacing:.04em}
+.cbtn:hover{background:rgba(255,255,255,.1);color:#fff}
+.cbtn.on{background:rgba(240,180,41,.15);border-color:rgba(240,180,41,.45);color:#f0b429}
+
+/* Zoom indicator */
+#zoom-ind{position:fixed;right:18px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;pointer-events:all}
+.zbtn{width:32px;height:32px;border-radius:50%;border:0.5px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:rgba(255,255,255,.6);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;font-family:'Space Mono',monospace}
+.zbtn:hover{background:rgba(255,255,255,.14);color:#fff}
+#zoom-val{font-size:9px;color:rgba(255,255,255,.25);text-align:center;font-family:'Space Mono',monospace;letter-spacing:.05em}
+
+/* Search */
+#search-wrap{position:fixed;top:62px;left:50%;transform:translateX(-50%);pointer-events:all;z-index:20}
+#search{background:rgba(3,10,28,.88);border:0.5px solid rgba(255,255,255,.15);color:#fff;font-family:'Syne',sans-serif;font-size:12px;padding:7px 36px 7px 14px;border-radius:20px;width:220px;outline:none;letter-spacing:.04em}
+#search::placeholder{color:rgba(255,255,255,.2)}
+#search-clear{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,.3);cursor:pointer;font-size:14px;display:none}
+
+/* Mini-map */
+#minimap{position:fixed;right:18px;bottom:120px;width:110px;height:110px;border:0.5px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(3,10,28,.8);overflow:hidden;pointer-events:all}
+#mm-canvas{width:100%;height:100%}
+#mm-viewport{position:absolute;top:0;left:0;border:1px solid rgba(240,180,41,.5);pointer-events:none;border-radius:2px}
+
+/* Scanline */
+#scanl{position:fixed;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(240,180,41,.15),transparent);pointer-events:none;opacity:.35}
+
+/* BB overlay */
+#bbov{position:fixed;top:0;left:0;width:100%;height:100%;background:#020b1a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:200;transition:opacity 1s}
+#bbov .bbt{font-size:32px;font-weight:700;color:#f0b429;letter-spacing:.12em;opacity:0;animation:fadeUp .7s .3s forwards}
+#bbov .bbs{font-size:10px;color:rgba(255,255,255,.22);letter-spacing:.22em;font-family:'Space Mono',monospace;opacity:0;animation:fadeUp .7s .6s forwards}
+#bbov .bbc{font-size:9px;color:rgba(255,255,255,.12);letter-spacing:.12em;font-family:'Space Mono',monospace;margin-top:8px;opacity:0;animation:fadeUp .7s .9s forwards}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* Legend */
+#legend{position:fixed;left:18px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:5px;pointer-events:none}
+.leg-item{display:flex;align-items:center;gap:7px;font-size:9px;color:rgba(255,255,255,.3);letter-spacing:.06em}
+.leg-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+
+/* Crosshair on hover */
+#crosshair{position:fixed;pointer-events:none;z-index:5;opacity:0;transition:opacity .1s}
+#crosshair.show{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<div id="hud">
+  <div id="bbov">
+    <div class="bbt">NIFTY 500</div>
+    <div class="bbs">THE FINANCIAL COSMOS — INDIA</div>
+    <div class="bbc">500 STOCKS · SCROLL TO ZOOM · DRAG TO EXPLORE</div>
+  </div>
+
+  <div id="scanl"></div>
+
+  <div id="header">
+    <div class="h-left">
+      <div class="h1">NIFTY 500 — THE CONSTELLATION</div>
+      <div class="h2">SCROLL TO ZOOM · DRAG TO PAN · HOVER ANY STAR</div>
+    </div>
+    <div class="h-right">
+      <div class="hv" id="nval">24,198</div>
+      <div class="hc green" id="nchg">+0.84%</div>
+      <div class="hl">NIFTY 500 INDEX</div>
+    </div>
+  </div>
+
+  <div id="search-wrap">
+    <input id="search" type="text" placeholder="Search stock or sector..." autocomplete="off"/>
+    <span id="search-clear" onclick="clearSearch()">x</span>
+  </div>
+
+  <div id="ttp">
+    <div class="tt-top">
+      <div>
+        <div class="tt-tk" id="ttk"></div>
+        <div class="tt-nm" id="ttn"></div>
+      </div>
+      <div class="tt-sec-badge" id="ttsec"></div>
+    </div>
+    <div class="tt-grid">
+      <div class="tt-cell"><div class="tt-cl">MKT CAP</div><div class="tt-cv" id="ttmc"></div></div>
+      <div class="tt-cell"><div class="tt-cl">INDEX WT</div><div class="tt-cv" id="ttwt"></div></div>
+      <div class="tt-cell"><div class="tt-cl">YTD RETURN</div><div class="tt-cv" id="ttytd"></div></div>
+      <div class="tt-cell"><div class="tt-cl">SECTOR</div><div class="tt-cv" id="ttsc2" style="font-size:10px"></div></div>
+    </div>
+    <div class="tt-perf-bar"><div class="tt-perf-fill" id="ttfill"></div></div>
+  </div>
+
+  <div id="zoom-ind">
+    <button class="zbtn" onclick="zoomBy(1.3)">+</button>
+    <div id="zoom-val">100%</div>
+    <button class="zbtn" onclick="zoomBy(0.77)">−</button>
+    <button class="zbtn" onclick="resetView()" style="font-size:10px;letter-spacing:-.02em">FIT</button>
+  </div>
+
+  <div id="minimap">
+    <canvas id="mm-canvas"></canvas>
+    <div id="mm-viewport"></div>
+  </div>
+
+  <div id="bottom-bar">
+    <div id="sector-pills"></div>
+    <div id="ctrl-row">
+      <button class="cbtn on" onclick="setView('all',this)">All 500</button>
+      <button class="cbtn" onclick="setView('top',this)">Top weight</button>
+      <button class="cbtn" onclick="setView('gain',this)">Top gainers</button>
+      <button class="cbtn" onclick="setView('lose',this)">Top losers</button>
+      <button class="cbtn" onclick="triggerBB()">Big bang</button>
+    </div>
+  </div>
+
+  <div id="legend"></div>
+
+  <div id="crosshair">
+    <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="none" stroke="rgba(255,255,255,.2)" stroke-width=".5" stroke-dasharray="3 3"/><line x1="20" y1="2" x2="20" y2="38" stroke="rgba(255,255,255,.15)" stroke-width=".5"/><line x1="2" y1="20" x2="38" y2="20" stroke="rgba(255,255,255,.15)" stroke-width=".5"/></svg>
+  </div>
+</div>
+
+<script>
+const FALLBACK_STOCKS = [{"t":"RELIANCE","n":"Reliance Inds","sec":"Energy","w":9.8,"ytd":4.2,"mc":"\u20b919.8L Cr","x":1485.8,"y":2459.0,"r":18,"col":"#f97316"},{"t":"HDFCBANK","n":"HDFC Bank","sec":"Banking","w":6.1,"ytd":-2.4,"mc":"\u20b912.9L Cr","x":831.8,"y":841.0,"r":13.2,"col":"#f59e0b"},{"t":"TCS","n":"Tata Consultancy","sec":"IT","w":5.9,"ytd":11.3,"mc":"\u20b914.4L Cr","x":2165.2,"y":840.7,"r":12.8,"col":"#60a5fa"},{"t":"ICICIBANK","n":"ICICI Bank","sec":"Banking","w":4.2,"ytd":18.1,"mc":"\u20b98.8L Cr","x":860.4,"y":850.9,"r":9.7,"col":"#f59e0b"},{"t":"INFY","n":"Infosys","sec":"IT","w":3.8,"ytd":8.7,"mc":"\u20b97.2L Cr","x":2178.9,"y":843.7,"r":9.0,"col":"#60a5fa"},{"t":"BHARTIARTL","n":"Bharti Airtel","sec":"Telecom","w":1.5,"ytd":72.3,"mc":"\u20b95.0L Cr","x":2160.2,"y":420.0,"r":4.8,"col":"#2dd4bf"},{"t":"HINDUNILVR","n":"Hindustan Unilever","sec":"FMCG","w":2.6,"ytd":-4.1,"mc":"\u20b95.7L Cr","x":1491.3,"y":542.2,"r":6.8,"col":"#a78bfa"},{"t":"ITC","n":"ITC Ltd","sec":"FMCG","w":2.3,"ytd":12.6,"mc":"\u20b95.3L Cr","x":1541.2,"y":568.4,"r":6.2,"col":"#a78bfa"},{"t":"KOTAKBANK","n":"Kotak Bank","sec":"Banking","w":1.9,"ytd":6.3,"mc":"\u20b93.7L Cr","x":890.2,"y":861.4,"r":5.5,"col":"#f59e0b"},{"t":"LT","n":"Larsen & Toubro","sec":"Infra","w":1.8,"ytd":21.4,"mc":"\u20b94.8L Cr","x":825.4,"y":2337.6,"r":5.3,"col":"#facc15"},{"t":"BAJFINANCE","n":"Bajaj Finance","sec":"Finance","w":1.6,"ytd":-8.2,"mc":"\u20b94.4L Cr","x":545.8,"y":1651.0,"r":4.9,"col":"#e879f9"},{"t":"MARUTI","n":"Maruti Suzuki","sec":"Auto","w":1.4,"ytd":24.8,"mc":"\u20b93.8L Cr","x":2449.7,"y":1650.9,"r":4.6,"col":"#34d399"},{"t":"SUNPHARMA","n":"Sun Pharma","sec":"Pharma","w":1.3,"ytd":31.2,"mc":"\u20b93.3L Cr","x":2455.3,"y":2338.8,"r":4.4,"col":"#fb7185"},{"t":"TATAMOTORS","n":"Tata Motors","sec":"Auto","w":1.2,"ytd":87.4,"mc":"\u20b93.6L Cr","x":2491.6,"y":1655.7,"r":4.2,"col":"#34d399"},{"t":"ONGC","n":"ONGC","sec":"Energy","w":1.1,"ytd":28.6,"mc":"\u20b92.8L Cr","x":1538.2,"y":2489.0,"r":4.0,"col":"#f97316"},{"t":"WIPRO","n":"Wipro","sec":"IT","w":1.0,"ytd":-1.9,"mc":"\u20b92.4L Cr","x":2202.0,"y":872.5,"r":3.8,"col":"#60a5fa"},{"t":"HCLTECH","n":"HCL Technologies","sec":"IT","w":0.9,"ytd":16.7,"mc":"\u20b93.0L Cr","x":2211.2,"y":888.8,"r":3.7,"col":"#60a5fa"},{"t":"ADANIPORTS","n":"Adani Ports","sec":"Infra","w":0.9,"ytd":44.2,"mc":"\u20b92.7L Cr","x":884.4,"y":2357.9,"r":3.7,"col":"#facc15"},{"t":"NTPC","n":"NTPC","sec":"Power","w":0.8,"ytd":55.9,"mc":"\u20b93.2L Cr","x":1863.5,"y":2040.6,"r":3.5,"col":"#fde68a"},{"t":"JSWSTEEL","n":"JSW Steel","sec":"Metals","w":0.7,"ytd":8.1,"mc":"\u20b92.1L Cr","x":1502.3,"y":1500.4,"r":3.3,"col":"#94a3b8"},{"t":"POWERGRID","n":"Power Grid","sec":"Power","w":0.7,"ytd":66.2,"mc":"\u20b92.5L Cr","x":1690.2,"y":1900.5,"r":3.3,"col":"#fde68a"},{"t":"TATASTEEL","n":"Tata Steel","sec":"Metals","w":0.6,"ytd":16.4,"mc":"\u20b91.9L Cr","x":1540.9,"y":1515.7,"r":3.1,"col":"#94a3b8"},{"t":"ULTRACEMCO","n":"UltraTech Cement","sec":"Infra","w":0.6,"ytd":4.7,"mc":"\u20b92.0L Cr","x":884.7,"y":2376.9,"r":3.1,"col":"#facc15"},{"t":"DRREDDY","n":"Dr Reddy's","sec":"Pharma","w":0.5,"ytd":18.2,"mc":"\u20b91.3L Cr","x":2494.7,"y":2345.0,"r":2.9,"col":"#fb7185"},{"t":"CIPLA","n":"Cipla","sec":"Pharma","w":0.5,"ytd":26.1,"mc":"\u20b91.2L Cr","x":2496.2,"y":2379.0,"r":2.9,"col":"#fb7185"},{"t":"DLF","n":"DLF","sec":"Realty","w":0.5,"ytd":90.2,"mc":"\u20b92.0L Cr","x":411.3,"y":2160.6,"r":2.9,"col":"#ff8c69"},{"t":"ZOMATO","n":"Zomato","sec":"Media","w":0.4,"ytd":142.0,"mc":"\u20b91.7L Cr","x":2653.0,"y":1258.4,"r":2.7,"col":"#86efac"},{"t":"IRCTC","n":"IRCTC","sec":"Infra","w":0.3,"ytd":18.5,"mc":"\u20b90.9L Cr","x":837.7,"y":2419.1,"r":2.6,"col":"#facc15"},{"t":"PAYTM","n":"Paytm","sec":"Finance","w":0.2,"ytd":-62.0,"mc":"\u20b90.3L Cr","x":585.9,"y":1656.9,"r":2.5,"col":"#e879f9"},{"t":"NYKAA","n":"Nykaa","sec":"Media","w":0.2,"ytd":11.1,"mc":"\u20b90.4L Cr","x":2686.5,"y":1298.5,"r":2.5,"col":"#86efac"},{"t":"BAJAJFINSV","n":"Bajaj Finserv","sec":"Finance","w":0.8,"ytd":14.2,"mc":"\u20b92.3L Cr","x":572.4,"y":1696.9,"r":3.5,"col":"#e879f9"},{"t":"AXISBANK","n":"Axis Bank","sec":"Banking","w":0.9,"ytd":22.1,"mc":"\u20b92.9L Cr","x":881.1,"y":891.9,"r":3.7,"col":"#f59e0b"},{"t":"SBILIFE","n":"SBI Life","sec":"Finance","w":0.6,"ytd":8.4,"mc":"\u20b91.6L Cr","x":561.5,"y":1718.7,"r":3.1,"col":"#e879f9"},{"t":"HDFCLIFE","n":"HDFC Life","sec":"Finance","w":0.5,"ytd":3.1,"mc":"\u20b91.4L Cr","x":559.0,"y":1710.3,"r":2.9,"col":"#e879f9"},{"t":"TITAN","n":"Titan Company","sec":"FMCG","w":0.7,"ytd":28.4,"mc":"\u20b92.8L Cr","x":1534.3,"y":591.3,"r":3.3,"col":"#a78bfa"},{"t":"ASIANPAINT","n":"Asian Paints","sec":"Chemical","w":0.8,"ytd":-12.3,"mc":"\u20b92.1L Cr","x":433.1,"y":1138.0,"r":3.5,"col":"#c084fc"},{"t":"NESTLEIND","n":"Nestle India","sec":"FMCG","w":0.4,"ytd":6.2,"mc":"\u20b91.1L Cr","x":1467.6,"y":611.7,"r":2.7,"col":"#a78bfa"},{"t":"PIDILITIND","n":"Pidilite Inds","sec":"Chemical","w":0.3,"ytd":14.1,"mc":"\u20b90.9L Cr","x":237.7,"y":998.9,"r":2.6,"col":"#c084fc"},{"t":"TECHM","n":"Tech Mahindra","sec":"IT","w":0.6,"ytd":4.7,"mc":"\u20b91.4L Cr","x":2177.4,"y":900.2,"r":3.1,"col":"#60a5fa"},{"t":"MPHASIS","n":"Mphasis","sec":"IT","w":0.3,"ytd":22.1,"mc":"\u20b90.7L Cr","x":2186.7,"y":900.3,"r":2.6,"col":"#60a5fa"},{"t":"INDUSINDBK","n":"IndusInd Bank","sec":"Banking","w":0.5,"ytd":-18.4,"mc":"\u20b90.8L Cr","x":860.6,"y":899.4,"r":2.9,"col":"#f59e0b"},{"t":"PNB","n":"Punjab National Bank","sec":"Banking","w":0.4,"ytd":38.6,"mc":"\u20b91.0L Cr","x":837.3,"y":927.8,"r":2.7,"col":"#f59e0b"},{"t":"SBIN","n":"State Bank India","sec":"Banking","w":1.4,"ytd":28.2,"mc":"\u20b96.3L Cr","x":820.2,"y":916.1,"r":4.6,"col":"#f59e0b"},{"t":"BANKBARODA","n":"Bank of Baroda","sec":"Banking","w":0.3,"ytd":22.1,"mc":"\u20b90.7L Cr","x":757.5,"y":898.5,"r":2.6,"col":"#f59e0b"},{"t":"VEDL","n":"Vedanta","sec":"Metals","w":0.4,"ytd":74.2,"mc":"\u20b91.4L Cr","x":1537.7,"y":1542.2,"r":2.7,"col":"#94a3b8"},{"t":"HINDALCO","n":"Hindalco","sec":"Metals","w":0.5,"ytd":18.4,"mc":"\u20b91.2L Cr","x":1507.9,"y":1585.1,"r":2.9,"col":"#94a3b8"},{"t":"COALINDIA","n":"Coal India","sec":"Energy","w":0.6,"ytd":44.1,"mc":"\u20b91.9L Cr","x":1525.5,"y":2514.5,"r":3.1,"col":"#f97316"},{"t":"IOC","n":"Indian Oil","sec":"Energy","w":0.4,"ytd":28.6,"mc":"\u20b91.1L Cr","x":1526.5,"y":2529.3,"r":2.7,"col":"#f97316"},{"t":"BPCL","n":"BPCL","sec":"Energy","w":0.4,"ytd":62.1,"mc":"\u20b91.2L Cr","x":1431.2,"y":2526.7,"r":2.7,"col":"#f97316"},{"t":"GAIL","n":"GAIL India","sec":"Energy","w":0.3,"ytd":14.3,"mc":"\u20b90.8L Cr","x":1381.9,"y":2497.4,"r":2.6,"col":"#f97316"}];
+let STOCKS = FALLBACK_STOCKS; // overwritten by loadStockData() on success
+const SECTORS = {
+  "Banking":  {"col": "#f59e0b", "cx": 0.20, "cy": 0.20},
+  "IT":       {"col": "#60a5fa", "cx": 0.78, "cy": 0.20},
+  "Energy":   {"col": "#f97316", "cx": 0.20, "cy": 0.80},
+  "Pharma":   {"col": "#fb7185", "cx": 0.78, "cy": 0.78},
+  "Finance":  {"col": "#e879f9", "cx": 0.50, "cy": 0.12},
+  "Auto":     {"col": "#34d399", "cx": 0.88, "cy": 0.50},
+  "Infra":    {"col": "#facc15", "cx": 0.12, "cy": 0.50},
+  "FMCG":     {"col": "#a78bfa", "cx": 0.50, "cy": 0.88},
+  "Metals":   {"col": "#94a3b8", "cx": 0.50, "cy": 0.50},
+  "Telecom":  {"col": "#2dd4bf", "cx": 0.65, "cy": 0.35},
+  "Power":    {"col": "#fde68a", "cx": 0.35, "cy": 0.65},
+  "Realty":   {"col": "#ff8c69", "cx": 0.35, "cy": 0.35},
+  "Chemical": {"col": "#c084fc", "cx": 0.65, "cy": 0.65},
+  "Media":    {"col": "#86efac", "cx": 0.78, "cy": 0.50},
+};
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const mmCanvas = document.getElementById('mm-canvas');
+const mmCtx = mmCanvas.getContext('2d');
+
+const WORLD_W = 3000, WORLD_H = 3000;
+let W, H;
+let camX = WORLD_W/2, camY = WORLD_H/2;
+let zoom = 1;
+let minZoom = 0.15, maxZoom = 8;
+let dragging = false, dragStart = {x:0,y:0}, camStart = {x:0,y:0};
+let hovStar = null, searchTerm = '', activeView = 'all';
+let activeSecs = new Set(Object.keys(SECTORS));
+let particles = [], phase = 'bb', bbT = 0;
+let tick = 0, raf;
+let starAlphas = {};
+let searchHL = new Set();
+
+STOCKS.forEach(s => { if (s.t) starAlphas[s.t] = 0; }); // temp init; reset fully in init() after load
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  mmCanvas.width = 110; mmCanvas.height = 110;
+  fitAll();
+}
+
+function fitAll() {
+  const pad = 80;
+  const scaleX = (W - pad*2) / WORLD_W;
+  const scaleY = (H - pad*2) / WORLD_H;
+  zoom = Math.min(scaleX, scaleY);
+  camX = WORLD_W/2; camY = WORLD_H/2;
+};
+
+function worldToScreen(wx, wy) {
+  return {
+    x: (wx - camX) * zoom + W/2,
+    y: (wy - camY) * zoom + H/2
+  };
+}
+function screenToWorld(sx, sy) {
+  return {
+    x: (sx - W/2) / zoom + camX,
+    y: (sy - H/2) / zoom + camY
+  };
+}
+
+function getVisibleStocks() {
+  let s = STOCKS.filter(st => activeSecs.has(st.sec));
+  if(activeView === 'top') s = s.filter(st => st.w >= 0.5);
+  if(activeView === 'gain') s = [...s].sort((a,b)=>b.ytd-a.ytd).slice(0,80);
+  if(activeView === 'lose') s = [...s].sort((a,b)=>a.ytd-b.ytd).slice(0,60);
+  if(searchTerm) {
+    const q = searchTerm.toLowerCase();
+    s = s.filter(st => st.t.toLowerCase().includes(q) || st.n.toLowerCase().includes(q) || st.sec.toLowerCase().includes(q));
+  }
+  return s;
+}
+
+function drawBg() {
+  ctx.fillStyle = '#020b1a';
+  ctx.fillRect(0,0,W,H);
+  // static stars
+  const rng = seededRng(99);
+  for(let i=0;i<500;i++) {
+    const x=rng()*W, y=rng()*H, r=rng()*0.7+0.12;
+    ctx.globalAlpha = rng()*0.25+0.04;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle = '#c8d4ff'; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+let bgCanvas = document.createElement('canvas');
+let bgCtx;
+
+function prebakeBg() {
+  bgCanvas.width = W; bgCanvas.height = H;
+  bgCtx = bgCanvas.getContext('2d');
+  bgCtx.fillStyle = '#020b1a';
+  bgCtx.fillRect(0,0,W,H);
+  const rng = seededRng(99);
+  for(let i=0;i<500;i++) {
+    const x=rng()*W, y=rng()*H, r=rng()*0.7+0.12;
+    bgCtx.globalAlpha = rng()*0.25+0.04;
+    bgCtx.beginPath(); bgCtx.arc(x,y,r,0,Math.PI*2);
+    bgCtx.fillStyle = '#c8d4ff'; bgCtx.fill();
+  }
+  bgCtx.globalAlpha = 1;
+  // nebulae (world-space)
+  const nebs = [
+    {cx:0.22,cy:0.28,r:320,c:'#1a2c70'},
+    {cx:0.72,cy:0.24,r:280,c:'#1a1060'},
+    {cx:0.50,cy:0.82,r:250,c:'#2a0a30'},
+    {cx:0.18,cy:0.55,r:220,c:'#0a2040'},
+    {cx:0.82,cy:0.55,r:200,c:'#102a18'},
+    {cx:0.50,cy:0.18,r:180,c:'#1a0a2a'},
+  ];
+  // draw nebulae in world-space onto a separate layer
+}
+
+function seededRng(seed) {
+  let s = seed >>> 0;
+  return function(){ s=Math.imul(s,1664525)+1013904223>>>0; return s/4294967296; };
+}
+
+function loop(ts) {
+  raf = requestAnimationFrame(loop);
+
+  // ── Guard: don't render before data is loaded ──
+  if (!STOCKS || STOCKS.length === 0) {
+    ctx.fillStyle = '#020b1a';
+    ctx.fillRect(0, 0, W, H);
+    return;
+  }
+
+  tick = ts * 0.001;
+
+  ctx.drawImage(bgCanvas, 0, 0);
+
+  // nebulae (world relative)
+  // ── Sector halos — soft glow zones that reinforce cluster identity ──
+  // Drawn before stars so they appear as background nebulae.
+  // Each halo sits exactly at its sector centroid (cx, cy) with a radius
+  // proportional to expected cluster size, giving a "soft boundary" cue.
+  if (zoom < 1.4) {
+    Object.entries(SECTORS).forEach(([sec, info]) => {
+      if (!activeSecs.has(sec)) return;
+      const sc = worldToScreen(info.cx * WORLD_W, info.cy * WORLD_H);
+      // Halo radius shrinks with zoom so it doesn't dominate at close range
+      const haloR = Math.max(60, 320 * zoom);
+      const g = ctx.createRadialGradient(sc.x, sc.y, 0, sc.x, sc.y, haloR);
+      const hex = info.col;
+      g.addColorStop(0,   hex + '22');   // semi-transparent core
+      g.addColorStop(0.5, hex + '0d');
+      g.addColorStop(1,   hex + '00');   // fully transparent edge
+      ctx.globalAlpha = Math.min(1, (1.4 - zoom) / 1.4) * 0.9;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y, haloR, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // Legacy deep-space nebulae (tinted to match sector locations)
+  const nebs = [
+    {cx:0.20,cy:0.20,r:350,c:'#f59e0b22'},
+    {cx:0.78,cy:0.20,r:300,c:'#60a5fa22'},
+    {cx:0.20,cy:0.80,r:280,c:'#f9731622'},
+    {cx:0.78,cy:0.78,r:260,c:'#fb718522'},
+    {cx:0.50,cy:0.12,r:220,c:'#e879f922'},
+    {cx:0.50,cy:0.50,r:200,c:'#94a3b822'},
+  ];
+  nebs.forEach(nb => {
+    const sc = worldToScreen(nb.cx*WORLD_W, nb.cy*WORLD_H);
+    const sr = nb.r * zoom;
+    if(sr < 1) return;
+    const g = ctx.createRadialGradient(sc.x,sc.y,0,sc.x,sc.y,sr);
+    g.addColorStop(0, nb.c);
+    g.addColorStop(1, nb.c.slice(0,7)+'00');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sc.x,sc.y,sr,0,Math.PI*2); ctx.fill();
+  });
+
+  if(phase === 'bb') {
+    bbT += 0.025;
+    particles = particles.filter(p=>p.life>0);
+    particles.forEach(p => {
+      p.x+=p.vx; p.y+=p.vy; p.vy+=0.06; p.life-=p.decay;
+      ctx.globalAlpha = p.life*0.9;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle = p.col; ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    if(bbT > 1.2) { phase='expand'; bbT=0; }
+    return;
+  }
+
+  if(phase === 'expand') {
+    bbT += 0.018;
+    const t = easeOutCubic(Math.min(bbT,1));
+    STOCKS.forEach(s => { if (s.t) starAlphas[s.t] = t; });
+    if(bbT >= 1) phase = 'idle';
+  }
+
+  const vis = getVisibleStocks();
+  const visSet = new Set(vis.map(s=>s.t));
+
+  // Sector label clouds (only at low zoom — fade in as you zoom out)
+  if(zoom < 0.65) {
+    ctx.textAlign = 'center';
+    const labelAlpha = Math.min(1, (0.65 - zoom) / 0.65);
+    Object.entries(SECTORS).forEach(([sec, info]) => {
+      if(!activeSecs.has(sec)) return;
+      // Place label 80 world-units above the centroid so it sits just
+      // above the densest part of the cluster without overlapping stars
+      const labelOffset = 80;
+      const sc = worldToScreen(info.cx * WORLD_W, info.cy * WORLD_H - labelOffset);
+      ctx.globalAlpha = labelAlpha * 0.65;
+      const fs = Math.round(11 / zoom);
+      ctx.font = `600 ${fs}px 'Syne',sans-serif`;
+      ctx.fillStyle = info.col;
+      ctx.fillText(sec.toUpperCase(), sc.x, sc.y);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  STOCKS.forEach(s => {
+    const a = visSet.has(s.t) ? (starAlphas[s.t] || 0) : 0;
+    if(a > 0.01) {
+      if(visSet.has(s.t) && phase !== 'expand') {
+        starAlphas[s.t] = Math.min(1, (starAlphas[s.t]||0) + 0.04);
+      }
+    } else if(!visSet.has(s.t)) {
+      starAlphas[s.t] = Math.max(0, (starAlphas[s.t]||0) - 0.06);
+    }
+  });
+
+  // Draw connection lines for top stocks
+  if(zoom > 0.3) {
+    vis.filter(s=>s.w>1.0).forEach(s => {
+      const sp = worldToScreen(s.x, s.y);
+      const csp = worldToScreen(camX, camY);
+      const alpha = (starAlphas[s.t]||0) * (s.w/9.8) * 0.15;
+      ctx.globalAlpha = alpha;
+      ctx.beginPath(); ctx.moveTo(sp.x, sp.y);
+      ctx.setLineDash([2,8]);
+      ctx.strokeStyle = s.col;
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // Draw all stars
+  vis.forEach(s => {
+    const a = starAlphas[s.t] || 0;
+    if(a < 0.01) return;
+    const sp = worldToScreen(s.x, s.y);
+    if(sp.x < -50 || sp.x > W+50 || sp.y < -50 || sp.y > H+50) return;
+
+    const screenR = s.r * zoom;
+    const isHov = s === hovStar;
+    const isSearch = searchTerm && (s.t.toLowerCase().includes(searchTerm.toLowerCase()) || s.n.toLowerCase().includes(searchTerm.toLowerCase()) || s.sec.toLowerCase().includes(searchTerm.toLowerCase()));
+
+    // Glow
+    const glowR = Math.max(screenR * 2.8, 4);
+    if(glowR > 1) {
+      const g = ctx.createRadialGradient(sp.x,sp.y,0,sp.x,sp.y,glowR);
+      g.addColorStop(0, s.col+'55');
+      g.addColorStop(0.5, s.col+'18');
+      g.addColorStop(1, s.col+'00');
+      ctx.globalAlpha = a * (isHov ? 1.2 : isSearch ? 1.0 : 0.8);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(sp.x,sp.y,glowR,0,Math.PI*2); ctx.fill();
+    }
+
+    // Core
+    const coreR = Math.max(screenR, 1.5);
+    ctx.globalAlpha = a * (isHov ? 1 : 0.88);
+    ctx.beginPath(); ctx.arc(sp.x,sp.y,coreR,0,Math.PI*2);
+    ctx.fillStyle = isSearch ? '#ffffff' : s.col;
+    ctx.fill();
+
+    // Hover rings
+    if(isHov) {
+      ctx.globalAlpha = 0.65;
+      ctx.beginPath(); ctx.arc(sp.x,sp.y,coreR+5,0,Math.PI*2);
+      ctx.strokeStyle = s.col; ctx.lineWidth=1.2; ctx.stroke();
+      ctx.globalAlpha = 0.25;
+      ctx.beginPath(); ctx.arc(sp.x,sp.y,coreR+13,0,Math.PI*2);
+      ctx.strokeStyle = s.col; ctx.lineWidth=0.5; ctx.stroke();
+      ctx.globalAlpha = 0.1;
+      ctx.beginPath(); ctx.arc(sp.x,sp.y,coreR+24,0,Math.PI*2);
+      ctx.strokeStyle = s.col; ctx.lineWidth=0.3; ctx.stroke();
+    }
+
+    ctx.globalAlpha = 1;
+
+    // Label (show based on zoom and size)
+    const showLabel = zoom > 0.4 || s.w > 2 || isHov || isSearch;
+    if(showLabel && (screenR > 2 || isHov || isSearch)) {
+      const fs = Math.max(8, Math.min(13, screenR * 1.4));
+      ctx.font = `${isHov?700:600} ${fs}px 'Syne',sans-serif`;
+      ctx.fillStyle = isHov ? '#fff' : s.col;
+      ctx.textAlign = 'center';
+      ctx.globalAlpha = a * (isHov ? 1 : Math.min(1, screenR/4));
+      const ly = sp.y > H/2 ? sp.y+coreR+fs+2 : sp.y-coreR-3;
+      ctx.fillText(s.t, sp.x, ly);
+      ctx.globalAlpha = 1;
+    }
+  });
+
+  // Minimap
+  drawMinimap(vis);
+  updateScanline();
+}
+
+function drawMinimap(vis) {
+  const mw=110,mh=110;
+  mmCtx.fillStyle='rgba(2,11,26,.9)';
+  mmCtx.fillRect(0,0,mw,mh);
+  const sx=mw/WORLD_W, sy=mh/WORLD_H;
+  vis.forEach(s => {
+    const a = starAlphas[s.t]||0;
+    if(a<0.1) return;
+    mmCtx.globalAlpha = a * 0.8;
+    mmCtx.beginPath();
+    mmCtx.arc(s.x*sx, s.y*sy, Math.max(0.8, s.r*sx*3), 0, Math.PI*2);
+    mmCtx.fillStyle = s.col; mmCtx.fill();
+  });
+  mmCtx.globalAlpha = 1;
+  const vl = screenToWorld(0,0), vr = screenToWorld(W,H);
+  const vx=(vl.x/WORLD_W)*mw, vy=(vl.y/WORLD_H)*mh;
+  const vw=((vr.x-vl.x)/WORLD_W)*mw, vh=((vr.y-vl.y)/WORLD_H)*mh;
+  const mmv = document.getElementById('mm-viewport');
+  mmv.style.left=Math.max(0,vx)+'px';
+  mmv.style.top=Math.max(0,vy)+'px';
+  mmv.style.width=Math.min(mw,vw)+'px';
+  mmv.style.height=Math.min(mh,vh)+'px';
+}
+
+let scanY = 0;
+function updateScanline() {
+  scanY += 0.5;
+  if(scanY > H) scanY = -2;
+  document.getElementById('scanl').style.top = scanY+'px';
+}
+
+function easeOutCubic(t) { return 1-Math.pow(1-t,3); }
+
+function spawnParticles() {
+  const cx=W/2, cy=H/2;
+  particles = [];
+  const cols=['#f0b429','#fff','#f97316','#60a5fa','#a78bfa','#34d399','#fb7185','#2dd4bf'];
+  for(let i=0;i<200;i++) {
+    const a=Math.random()*Math.PI*2;
+    const spd=Math.random()*6+0.5;
+    particles.push({x:cx,y:cy,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,life:1,decay:Math.random()*.012+.005,r:Math.random()*3+.5,col:cols[Math.floor(Math.random()*cols.length)]});
+  }
+}
+
+function triggerBB() {
+  phase='bb'; bbT=0;
+  STOCKS.forEach(s=>{ if (s.t) starAlphas[s.t]=0; });
+  spawnParticles();
+  const ov=document.getElementById('bbov');
+  ov.style.opacity='1'; ov.style.display='flex';
+  fitAll();
+  setTimeout(()=>{ov.style.opacity='0'; phase='expand'; bbT=0;},1400);
+  setTimeout(()=>{ov.style.display='none';},2400);
+}
+
+function setView(v,btn) {
+  activeView=v;
+  document.querySelectorAll('.cbtn').forEach(b=>b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+}
+
+function zoomBy(factor) {
+  zoom = Math.max(minZoom, Math.min(maxZoom, zoom*factor));
+  document.getElementById('zoom-val').textContent=Math.round(zoom*100/fitAll.initialZoom||zoom*100)+'%';
+  updateZoomDisplay();
+}
+
+function updateZoomDisplay() {
+  document.getElementById('zoom-val').textContent = Math.round(zoom*100)+'%';
+}
+
+function resetView() { fitAll(); updateZoomDisplay(); }
+
+// Scroll zoom
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.12 : 0.89;
+  const wx = screenToWorld(e.clientX, e.clientY);
+  zoom = Math.max(minZoom, Math.min(maxZoom, zoom*factor));
+  // zoom toward cursor
+  const nsp = worldToScreen(wx.x, wx.y);
+  camX += (nsp.x - e.clientX)/zoom;
+  camY += (nsp.y - e.clientY)/zoom;
+  updateZoomDisplay();
+}, {passive:false});
+
+// Drag pan
+canvas.addEventListener('mousedown', e => {
+  dragging=true; dragStart={x:e.clientX,y:e.clientY}; camStart={x:camX,y:camY};
+  canvas.classList.add('dragging');
+});
+canvas.addEventListener('mousemove', e => {
+  if(dragging) {
+    camX = camStart.x - (e.clientX-dragStart.x)/zoom;
+    camY = camStart.y - (e.clientY-dragStart.y)/zoom;
+    return;
+  }
+  // hover detection — squared-distance check (avoids sqrt per node)
+  const wp = screenToWorld(e.clientX, e.clientY);
+  const vis2 = getVisibleStocks();
+  let found = null, bestD2 = Infinity;
+  for (let i = 0; i < vis2.length; i++) {
+    const s = vis2[i];
+    const dx = s.x - wp.x, dy = s.y - wp.y;
+    const d2 = dx*dx + dy*dy;
+    const hitR = s.r + 12/zoom;
+    if (d2 < hitR*hitR && d2 < bestD2) { bestD2 = d2; found = s; }
+  }
+  if(found !== hovStar) {
+    hovStar = found;
+    if(found) showTooltip(found, e.clientX, e.clientY);
+    else hideTooltip();
+  } else if(found) {
+    moveTooltip(e.clientX, e.clientY);
+  }
+  const ch = document.getElementById('crosshair');
+  if(found) {
+    const sp = worldToScreen(found.x, found.y);
+    ch.style.left=(sp.x-20)+'px'; ch.style.top=(sp.y-20)+'px';
+    ch.classList.add('show');
+  } else {
+    ch.classList.remove('show');
+  }
+});
+canvas.addEventListener('mouseup', ()=>{dragging=false; canvas.classList.remove('dragging');});
+canvas.addEventListener('mouseleave', ()=>{dragging=false; canvas.classList.remove('dragging'); hovStar=null; hideTooltip(); document.getElementById('crosshair').classList.remove('show');});
+
+// Touch support
+let lastTouchDist = 0;
+canvas.addEventListener('touchstart', e=>{
+  if(e.touches.length===1){dragging=true;dragStart={x:e.touches[0].clientX,y:e.touches[0].clientY};camStart={x:camX,y:camY};}
+  if(e.touches.length===2){lastTouchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}
+  e.preventDefault();
+},{passive:false});
+canvas.addEventListener('touchmove', e=>{
+  if(e.touches.length===1&&dragging){camX=camStart.x-(e.touches[0].clientX-dragStart.x)/zoom;camY=camStart.y-(e.touches[0].clientY-dragStart.y)/zoom;}
+  if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);zoom=Math.max(minZoom,Math.min(maxZoom,zoom*d/lastTouchDist));lastTouchDist=d;updateZoomDisplay();}
+  e.preventDefault();
+},{passive:false});
+canvas.addEventListener('touchend',()=>{dragging=false;});
+
+// Minimap click
+document.getElementById('minimap').addEventListener('click', e=>{
+  const rect=document.getElementById('minimap').getBoundingClientRect();
+  const mx=e.clientX-rect.left, my=e.clientY-rect.top;
+  camX=(mx/110)*WORLD_W; camY=(my/110)*WORLD_H;
+});
+
+function showTooltip(s, mx, my) {
+  // ── Defensive: normalise all fields so tooltip never shows undefined/??? ──
+  var ticker = s.t || '—';
+  var name   = s.n || s.t || '—';   // fallback chain: name → ticker → dash
+  var mc     = s.mc  || '—';
+  var sec    = s.sec || '—';
+  var w      = typeof s.w   === 'number' ? s.w   : 0;
+  var ytd    = typeof s.ytd === 'number' ? s.ytd : 0;
+  var col    = s.col || '#94a3b8';
+
+  document.getElementById('ttk').textContent  = ticker;
+  document.getElementById('ttk').style.color  = col;
+  document.getElementById('ttn').textContent  = name;
+  document.getElementById('ttmc').textContent = mc;
+  document.getElementById('ttwt').textContent = w.toFixed(2) + '%';
+
+  var ytdEl = document.getElementById('ttytd');
+  ytdEl.textContent  = (ytd >= 0 ? '+' : '') + ytd.toFixed(1) + '%';
+  ytdEl.style.color  = ytd >= 0 ? '#4ade80' : '#f87171';
+
+  document.getElementById('ttsc2').textContent = sec;
+  var secEl = document.getElementById('ttsec');
+  secEl.textContent       = sec;
+  secEl.style.background  = col + '22';
+  secEl.style.color       = col;
+  secEl.style.border      = '0.5px solid ' + col + '55';
+
+  var fill = document.getElementById('ttfill');
+  fill.style.width      = Math.min(100, Math.max(2, (ytd + 80) / 2.2)) + '%';
+  fill.style.background = ytd >= 0 ? '#4ade80' : '#f87171';
+
+  moveTooltip(mx, my);
+  document.getElementById('ttp').classList.add('show');
+}
+function moveTooltip(mx,my) {
+  const tp=document.getElementById('ttp');
+  let tx=mx+18,ty=my-16;
+  if(tx+220>W) tx=mx-228;
+  if(ty+180>H) ty=H-190;
+  tp.style.left=tx+'px'; tp.style.top=ty+'px';
+}
+function hideTooltip() { document.getElementById('ttp').classList.remove('show'); }
+
+function clearSearch() {
+  document.getElementById('search').value='';
+  searchTerm='';
+  document.getElementById('search-clear').style.display='none';
+}
+
+document.getElementById('search').addEventListener('input',function(){
+  searchTerm=this.value.trim();
+  document.getElementById('search-clear').style.display=searchTerm?'block':'none';
+  if(searchTerm){
+    const matches=STOCKS.filter(s=>s.t.toLowerCase().includes(searchTerm.toLowerCase())||s.n.toLowerCase().includes(searchTerm.toLowerCase())||s.sec.toLowerCase().includes(searchTerm.toLowerCase()));
+    if(matches.length===1){
+      const s=matches[0];
+      camX=s.x; camY=s.y;
+      zoom=Math.max(2,zoom);
+      updateZoomDisplay();
+    }
+  }
+});
+
+function buildSectorFilter() {
+  const sf=document.getElementById('sector-pills');
+  sf.innerHTML='';
+  Object.entries(SECTORS).forEach(([sec,info])=>{
+    const el=document.createElement('span');
+    el.className='spill on'; el.textContent=sec;
+    el.style.color=info.col; el.style.borderColor=info.col+'55';
+    el.onclick=()=>{
+      if(activeSecs.has(sec)){activeSecs.delete(sec);el.classList.remove('on');el.style.color='rgba(255,255,255,.22)';el.style.borderColor='rgba(255,255,255,.08)';}
+      else{activeSecs.add(sec);el.classList.add('on');el.style.color=info.col;el.style.borderColor=info.col+'55';}
+    };
+    sf.appendChild(el);
+  });
+}
+
+function buildLegend(){
+  const lg=document.getElementById('legend');
+  lg.innerHTML='';
+  Object.entries(SECTORS).slice(0,8).forEach(([sec,info])=>{
+    const el=document.createElement('div');
+    el.className='leg-item';
+    el.innerHTML=`<div class="leg-dot" style="background:${info.col}"></div>${sec}`;
+    lg.appendChild(el);
+  });
+}
+
+async function tickIndex(){
+  // Fetch live Nifty 500 index from index.json (written by fetch_nifty500.py)
+  try {
+    var res = await fetch('./index.json', { cache: 'no-cache' });
+    if (res.ok) {
+      var d = await res.json();
+      if (d.value) {
+        document.getElementById('nval').textContent =
+          Math.round(d.value).toLocaleString('en-IN');
+        var pct = d.change_pct || 0;
+        var el  = document.getElementById('nchg');
+        el.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+        el.className   = 'hc ' + (pct >= 0 ? 'green' : 'red');
+        return;
+      }
+    }
+  } catch(e) { console.warn('index.json not available:', e.message); }
+  // Fallback: static placeholder until index.json exists
+  document.getElementById('nval').textContent = '—';
+  document.getElementById('nchg').textContent = 'LOADING…';
+  document.getElementById('nchg').className   = 'hc';
+}
+
+function init(){
+  // Re-seed starAlphas for whatever STOCKS ended up being (live or fallback)
+  starAlphas = {};
+  STOCKS.forEach(s => { starAlphas[s.t] = 0; });
+  resize();
+  prebakeBg();
+  buildSectorFilter();
+  buildLegend();
+  tickIndex();
+  spawnParticles();
+  const ov=document.getElementById('bbov');
+  setTimeout(()=>{ov.style.opacity='0';phase='expand';bbT=0;},1600);
+  setTimeout(()=>{ov.style.display='none';},2600);
+  raf=requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize',()=>{
+  cancelAnimationFrame(raf);
+  resize();
+  prebakeBg();
+  raf=requestAnimationFrame(loop);
+});
+// ─── DYNAMIC DATA LOADER ──────────────────────────────────────────────────────
+//
+// STEP 1 — Set your API endpoint:
+//   const DATA_URL = 'https://your-api.com/nifty500-stocks.json';
+//   or for local testing:
+//   const DATA_URL = './stocks.json';
+//
+// STEP 2 — Your API must return a JSON array in this shape:
+//   [
+//     { "symbol": "RELIANCE", "name": "Reliance Inds", "sector": "Energy",
+//       "weight": 9.8, "ytdReturn": 4.2, "marketCap": "\u20b919.8L Cr" },
+//     ...
+//   ]
+//
+// STEP 3 — If the fetch fails (CORS, 404, network error), the visualization
+//   automatically falls back to the built-in FALLBACK_STOCKS — no downtime.
+//
+// FREE HOSTING IDEAS:
+//   • GitHub Gist + GitHub Actions daily cron to refresh stocks.json
+//   • Cloudflare Workers / Pages for a proxy over Yahoo Finance
+//   • Any static file host (Vercel, Netlify) updated by a daily script
+// ─────────────────────────────────────────────────────────────────────────────
+
+const DATA_URL = './stocks.json'; // generated by fetch_nifty500.py
+
+
+// ── Sector normaliser (mirrors fetch_nifty500.py remap_sector) ───────────────
+// Priority: ticker override → exact match → substring scan → 'Infra' fallback.
+const TICKER_OVERRIDES = {
+  TCS:'IT',INFY:'IT',WIPRO:'IT',HCLTECH:'IT',TECHM:'IT',MPHASIS:'IT',
+  LTIM:'IT',LTTS:'IT',COFORGE:'IT',PERSISTENT:'IT',KPITTECH:'IT',
+  CYIENT:'IT',MASTEK:'IT',HAPPSTMNDS:'IT',INTELLECT:'IT',BSOFT:'IT',
+  ECLERX:'IT',SONATSOFTW:'IT',OFSS:'IT',
+  HDFCBANK:'Banking',ICICIBANK:'Banking',SBIN:'Banking',KOTAKBANK:'Banking',
+  AXISBANK:'Banking',BANDHANBNK:'Banking',INDUSINDBK:'Banking',
+  FEDERALBNK:'Banking',IDFCFIRSTB:'Banking',AUBANK:'Banking',RBLBANK:'Banking',
+  PNB:'Banking',BANKBARODA:'Banking',BANKINDIA:'Banking',CANBK:'Banking',
+  UCOBANK:'Banking',INDIANB:'Banking',IOB:'Banking',CSBBANK:'Banking',
+  CUB:'Banking',KARURVYSYA:'Banking','J&KBANK':'Banking',MAHABANK:'Banking',
+  EQUITASBNK:'Banking',
+  BAJFINANCE:'Finance',BAJAJFINSV:'Finance',SBILIFE:'Finance',
+  HDFCLIFE:'Finance',ICICIGI:'Finance',ICICIPRULI:'Finance',CHOLAFIN:'Finance',
+  MUTHOOTFIN:'Finance',MANAPPURAM:'Finance',POONAWALLA:'Finance',
+  ABCAPITAL:'Finance',MFSL:'Finance',LICI:'Finance',NIACL:'Finance',
+  GICRE:'Finance',ABSLAMC:'Finance',HDFCAMC:'Finance',UTIAMC:'Finance',
+  KFINTECH:'Finance',CAMS:'Finance',MOTILALOFS:'Finance',ANGELONE:'Finance',
+  ISEC:'Finance',CREDITACC:'Finance','L&TFH':'Finance',CHOLAHLDNG:'Finance',
+  CANFINHOME:'Finance',PNBHOUSING:'Finance',HOMEFIRST:'Finance',
+  AADHARHFC:'Finance',AAVAS:'Finance',APTUS:'Finance',LICHSGFIN:'Finance',
+  RELIANCE:'Energy',ONGC:'Energy',BPCL:'Energy',IOC:'Energy',
+  HINDPETRO:'Energy',GAIL:'Energy',COALINDIA:'Energy',OIL:'Energy',
+  MRPL:'Energy',CHENNPETRO:'Energy',PETRONET:'Energy',
+  HINDUNILVR:'FMCG',ITC:'FMCG',NESTLEIND:'FMCG',BRITANNIA:'FMCG',
+  DABUR:'FMCG',MARICO:'FMCG',COLPAL:'FMCG',EMAMILTD:'FMCG',
+  JYOTHYLAB:'FMCG',TATACONSUM:'FMCG',UNITDSPR:'FMCG',VBL:'FMCG',
+  RADICO:'FMCG',UBL:'FMCG',AVANTIFEED:'FMCG',KRBL:'FMCG',VENKEYS:'FMCG',
+  'BAJAJ-AUTO':'Auto',MARUTI:'Auto',TATAMOTORS:'Auto',EICHERMOT:'Auto',
+  TVSMOTOR:'Auto',HEROMOTOCO:'Auto',MOTHERSON:'Auto',APOLLOTYRE:'Auto',
+  BALKRISIND:'Auto',EXIDEIND:'Auto',CUMMINSIND:'Auto',BHARATFORG:'Auto',
+  ENDURANCE:'Auto',SANSERA:'Auto',MSUMI:'Auto',VARROC:'Auto',
+  TIINDIA:'Auto',GNA:'Auto',
+  SUNPHARMA:'Pharma',DRREDDY:'Pharma',CIPLA:'Pharma',DIVISLAB:'Pharma',
+  AUROPHARMA:'Pharma',LUPIN:'Pharma',BIOCON:'Pharma',TORNTPHARM:'Pharma',
+  ABBOTINDIA:'Pharma',PFIZER:'Pharma',GLAXO:'Pharma',ASTRAZEN:'Pharma',
+  IPCALAB:'Pharma',GLENMARK:'Pharma',NATCOPHARM:'Pharma',JBCHEPHARM:'Pharma',
+  ERIS:'Pharma',FDC:'Pharma',AJANTPHARM:'Pharma',ORCHPHARMA:'Pharma',
+  EMCURE:'Pharma',SYNGENE:'Pharma',APOLLOHOSP:'Pharma',MAXHEALTH:'Pharma',
+  FORTIS:'Pharma',KIMS:'Pharma',METROPOLIS:'Pharma',MEDPLUS:'Pharma',
+  MANKIND:'Pharma',
+  TATASTEEL:'Metals',JSWSTEEL:'Metals',HINDALCO:'Metals',VEDL:'Metals',
+  NATIONALUM:'Metals',HINDCOPPER:'Metals',NMDC:'Metals',MOIL:'Metals',
+  MMTC:'Metals',WELCORP:'Metals',JSL:'Metals',GPIL:'Metals',
+  RATNAMANI:'Metals',APLAPOLLO:'Metals',
+  LT:'Infra',ADANIPORTS:'Infra',ULTRACEMCO:'Infra',SHREECEM:'Infra',
+  AMBUJACEM:'Infra',ACC:'Infra',SIEMENS:'Infra',ABB:'Infra',HAVELLS:'Infra',
+  THERMAX:'Infra',KEC:'Infra',ENGINERSIN:'Infra',IRCON:'Infra',NBCC:'Infra',
+  NCC:'Infra',GRINFRA:'Infra',PNCINFRA:'Infra',ASHOKLEY:'Infra',BEML:'Infra',
+  MAZDOCK:'Infra',COCHINSHIP:'Infra',MIDHANI:'Infra',HAL:'Infra',BEL:'Infra',
+  BHARTIARTL:'Telecom',INDUSTOWER:'Telecom',TTML:'Telecom',TEJASNET:'Telecom',
+  STLTECH:'Telecom',HFCL:'Telecom',ITI:'Telecom',
+  DLF:'Realty',GODREJPROP:'Realty',PRESTIGE:'Realty',OBEROIRLTY:'Realty',
+  PHOENIXLTD:'Realty',SOBHA:'Realty',BRIGADE:'Realty',SAMHI:'Realty',TARC:'Realty',
+  SUNTV:'Media',NETWORK18:'Media',TV18BRDCST:'Media',SAREGAMA:'Media',
+  ZOMATO:'Media',NAZARA:'Media',PVRINOX:'Media',TIPSMUSIC:'Media',
+  ASIANPAINT:'Chemical',PIDILITIND:'Chemical',DEEPAKNTR:'Chemical',
+  NAVINFLUOR:'Chemical',SRF:'Chemical',VINATIORGA:'Chemical',BALAMINES:'Chemical',
+  ALKYLAMINE:'Chemical',FINEORG:'Chemical',AARTIIND:'Chemical',
+  SUDARSCHEM:'Chemical',SUMICHEM:'Chemical',ROSSARI:'Chemical',LXCHEM:'Chemical',
+  PCBL:'Chemical',COROMANDEL:'Chemical',RALLIS:'Chemical',
+  NTPC:'Power',POWERGRID:'Power',ADANIGREEN:'Power',ADANIENSOL:'Power',
+  NTPCGREEN:'Power',TATAPOWER:'Power',TORNTPOWER:'Power',SJVN:'Power',
+  NHPC:'Power',IREDA:'Power',SUZLON:'Power',INOXWIND:'Power',
+  OLECTRA:'Power',GENUSPOWER:'Power',TRITURBINE:'Power',ADANIPOWER:'Power',
+  // FMCG additions
+  TITAN:'FMCG',DMART:'FMCG',TRENT:'FMCG',GODREJCP:'FMCG',GODREJAGRO:'FMCG',
+  GODREJIND:'FMCG',
+  // Auto additions
+  'M&M':'Auto',BOSCHLTD:'Auto',SCHAEFFLER:'Auto',SKFINDIA:'Auto',
+  ROLEXRINGS:'Auto',RKFORGE:'Auto',
+  // Chemical additions
+  GRASIM:'Chemical',SOLARINDS:'Chemical',TATACHEM:'Chemical',
+  DEEPAKFERT:'Chemical',CHAMBLFERT:'Chemical',EIDPARRY:'Chemical',
+  GNFC:'Chemical',GSFC:'Chemical',
+  // Energy additions
+  HINDPETRO:'Energy',MRPL:'Energy',COALINDIA:'Energy',GSPL:'Energy',
+  ADANIENT:'Energy',ADANITOTALGAS:'Energy',
+  // Metals additions
+  HINDZINC:'Metals',GRAPHITE:'Metals',HEG:'Metals',
+  // Infra additions
+  INDIGO:'Infra',IRCTC:'Infra',IRFC:'Infra',RVNL:'Infra',CONCOR:'Infra',
+};
+
+// Substring scan table — order matters (specific before broad)
+const SECTOR_SUBSTR = [
+  ['software','IT'],['information technology','IT'],['it service','IT'],
+  ['private sector bank','Banking'],['public sector bank','Banking'],['bank','Banking'],
+  ['nbfc','Finance'],['insurance','Finance'],['financial service','Finance'],
+  ['capital market','Finance'],['asset management','Finance'],['credit service','Finance'],
+  ['consumer finance','Finance'],['mortgage','Finance'],
+  ['oil & gas','Energy'],['petroleum','Energy'],['refinery','Energy'],['coal','Energy'],
+  ['consumer staple','FMCG'],['consumer good','FMCG'],['fmcg','FMCG'],
+  ['packaged food','FMCG'],['beverage','FMCG'],['tobacco','FMCG'],
+  ['auto manufacturer','Auto'],['auto part','Auto'],['automobile','Auto'],
+  ['drug manufacturer','Pharma'],['pharmaceutical','Pharma'],['biotechnology','Pharma'],
+  ['healthcare','Pharma'],['medical','Pharma'],['hospital','Pharma'],['diagnostic','Pharma'],
+  ['steel','Metals'],['aluminum','Metals'],['mining','Metals'],['metal','Metals'],
+  ['construction','Infra'],['infrastructure','Infra'],['cement','Infra'],
+  ['engineering','Infra'],['industrial','Infra'],['logistics','Infra'],
+  ['telecom','Telecom'],['communication service','Telecom'],
+  ['real estate','Realty'],['realty','Realty'],
+  ['entertainment','Media'],['media','Media'],['internet retail','Media'],
+  ['specialty chemical','Chemical'],['chemical','Chemical'],['coatings','Chemical'],
+  ['utilities','Power'],['power','Power'],['electric','Power'],['renewable','Power'],
+];
+
+function normaliseSector(rawSec, rawInd, ticker) {
+  // 1. Ticker override (most reliable)
+  var t = (ticker || '').replace('.NS','').toUpperCase().trim();
+  if (TICKER_OVERRIDES[t]) return TICKER_OVERRIDES[t];
+  // 2. Exact + substring on sector string
+  var sec = (rawSec || '').toLowerCase().trim();
+  var ind = (rawInd || '').toLowerCase().trim();
+  for (var i = 0; i < SECTOR_SUBSTR.length; i++) {
+    if (sec.indexOf(SECTOR_SUBSTR[i][0]) !== -1) return SECTOR_SUBSTR[i][1];
+  }
+  // 3. Substring on industry string
+  for (var j = 0; j < SECTOR_SUBSTR.length; j++) {
+    if (ind.indexOf(SECTOR_SUBSTR[j][0]) !== -1) return SECTOR_SUBSTR[j][1];
+  }
+  return 'Infra'; // safer catch-all than Metals
+}
+
+// ── Gaussian cluster positioning ─────────────────────────────────────────────
+// Matches the improved seeded_pos() in fetch_nifty500_fixed.py.
+// Uses a local LCG so global Math.random state is never polluted.
+function gaussianPos(sec, idx, w) {
+  var info  = SECTORS[sec] || {cx:0.5, cy:0.5, col:'#94a3b8'};
+  var seed  = 0;
+  for (var c = 0; c < sec.length; c++) seed += sec.charCodeAt(c) * 7;
+  seed += idx;
+  // LCG
+  var s = seed >>> 0;
+  function rng() { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }
+  // Box-Muller for Gaussian sample
+  var u1 = rng(), u2 = rng();
+  var gauss = Math.sqrt(-2 * Math.log(Math.max(u1, 1e-9))) * Math.cos(2 * Math.PI * u2);
+  var sigma = 140;
+  var dist  = Math.min(Math.abs(gauss * sigma), sigma * 2.2);
+  var angle = rng() * Math.PI * 2;
+  var x = info.cx * WORLD_W + Math.cos(angle) * dist;
+  var y = info.cy * WORLD_H + Math.sin(angle) * dist;
+  x = Math.max(50, Math.min(WORLD_W - 50, x));
+  y = Math.max(50, Math.min(WORLD_H - 50, y));
+  var r = Math.min(18, Math.max(2.5, Math.sqrt(Math.max(w, 0.01)) * 5.7));
+  return { x: parseFloat(x.toFixed(1)), y: parseFloat(y.toFixed(1)), r: parseFloat(r.toFixed(1)) };
+}
+
+// ── Data normaliser ───────────────────────────────────────────────────────────
+// Detects whether the array is already in canonical short-key format
+// (produced by fetch_nifty500.py → stocks.json) or in the legacy long-key API
+// format, and normalises to { t, n, sec, w, ytd, mc, x, y, r, col }.
+function transformApiData(raw) {
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+
+  // ── Canonical format detection ──
+  // stocks.json items have: t, n, sec, w, ytd, mc, x, y, r, col
+  // If the first item has all required short keys, pass through with validation.
+  var first = raw[0];
+  var isCanonical = (
+    typeof first.t   === 'string' &&
+    typeof first.sec === 'string' &&
+    typeof first.x   === 'number' &&
+    typeof first.y   === 'number' &&
+    typeof first.r   === 'number' &&
+    typeof first.col === 'string'
+  );
+
+  if (isCanonical) {
+    console.log('[Stocks] Canonical format detected — passing through with sector correction.');
+    var valid = [];
+    var secCounters = {};
+    raw.forEach(function(item, idx) {
+      var t   = String(item.t   || item.symbol || '').trim();
+      var n   = String(item.n   || item.name   || t).trim();
+      // Re-normalise sector using ticker override first — fixes fetch mis-tags
+      var sec = normaliseSector(
+        String(item.sec || item.sector || 'Infra'),
+        '',
+        t
+      );
+      var w   = parseFloat(item.w   ?? item.weight    ?? 0.1);
+      var ytd = parseFloat(item.ytd ?? item.ytdReturn ?? 0);
+      var mc  = String(item.mc  || item.marketCap || '—').trim();
+
+      // Use pre-computed x/y from JSON if sector is unchanged, else recompute
+      var storedSec = String(item.sec || 'Infra');
+      var x, y, r;
+      if (sec === storedSec && typeof item.x === 'number') {
+        x = parseFloat(item.x ?? 1500);
+        y = parseFloat(item.y ?? 1500);
+        r = parseFloat(item.r ?? 3);
+      } else {
+        // Sector was corrected — recompute position in the right cluster
+        if (!secCounters[sec]) secCounters[sec] = 0;
+        var pos = gaussianPos(sec, secCounters[sec], w);
+        secCounters[sec]++;
+        x = pos.x; y = pos.y; r = pos.r;
+      }
+
+      var col = (SECTORS[sec] || {col:'#94a3b8'}).col;
+
+      if (!t) {
+        console.warn('[Stocks] Skipping item[' + idx + ']: missing ticker (t)');
+        return;
+      }
+
+      valid.push({ t: t, n: n || t, sec: sec, w: w, ytd: ytd, mc: mc,
+                   x: x, y: y, r: r, col: col });
+    });
+    console.log('[Stocks] Validated: ' + valid.length + ' / ' + raw.length + ' stocks OK.');
+    return valid;
+  }
+
+  // ── Legacy long-key format (external API) ──
+  console.log('[Stocks] Legacy API format detected — transforming.');
+  var bySecMap = {};
+  raw.forEach(function(item) {
+    var sec = item.sector || item.sec || 'Metals';
+    // remap to canonical bucket names
+    var info = SECTORS[sec];
+    if (!info) {
+      var key = sec.toLowerCase();
+      for (var k in SECTORS) {
+        if (key.indexOf(k.toLowerCase()) !== -1) { sec = k; break; }
+      }
+      if (!SECTORS[sec]) sec = 'Metals';
+    }
+    if (!bySecMap[sec]) bySecMap[sec] = [];
+    bySecMap[sec].push(item);
+  });
+
+  var result = [];
+  Object.entries(bySecMap).forEach(function([sec, items]) {
+    var info   = SECTORS[sec] || { col: '#94a3b8', cx: 0.5, cy: 0.5 };
+    var baseCX = info.cx * WORLD_W;
+    var baseCY = info.cy * WORLD_H;
+    var spread = 120;
+    var rng    = seededRng(sec.charCodeAt(0) * 7 + items.length);
+
+    items.forEach(function(item) {
+      var w     = parseFloat(item.weight   ?? item.w   ?? 0.1);
+      var ytd   = parseFloat(item.ytdReturn ?? item.ytd ?? 0);
+      var angle = rng() * Math.PI * 2;
+      var dist  = rng() * spread;
+      var r     = Math.min(18, Math.max(2.5, Math.sqrt(Math.max(w, 0)) * 5.7));
+      var t     = String(item.symbol || item.ticker || item.t || '').trim();
+      var n     = String(item.name   || item.companyName || item.n || t).trim();
+      var mc    = String(item.marketCap || item.mktCap || item.mc || '—').trim();
+      if (!t) return; // skip rows without a ticker
+
+      result.push({
+        t: t, n: n || t, sec: sec, w: w, ytd: ytd, mc: mc,
+        x: parseFloat((baseCX + Math.cos(angle) * dist).toFixed(1)),
+        y: parseFloat((baseCY + Math.sin(angle) * dist).toFixed(1)),
+        r: parseFloat(r.toFixed(1)),
+        col: info.col
+      });
+    });
+  });
+  return result;
+}
+
+async function loadStockData() {
+  var CACHE_KEY = 'nifty500_stocks';
+  var STAMP_KEY = 'nifty500_stamp';
+  var today     = new Date().toISOString().slice(0, 10);
+  var bbc       = document.querySelector('#bbov .bbc');
+
+  // ── Session cache (skip re-fetch within same calendar day) ──
+  try {
+    if (sessionStorage.getItem(STAMP_KEY) === today) {
+      var cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
+      if (Array.isArray(cached) && cached.length > 0) {
+        STOCKS = cached;
+        console.log('[Stocks] Cache hit — ' + STOCKS.length + ' stocks ready.');
+        _debugValidateStocks(STOCKS);
+        return;
+      }
+    }
+  } catch(_) {}
+
+  if (bbc) bbc.textContent = 'LOADING LIVE DATA…';
+  console.log('[Stocks] Fetching ' + DATA_URL + ' …');
+
+  try {
+    var res = await fetch(DATA_URL, { cache: 'no-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    var raw = await res.json();
+    if (!Array.isArray(raw) || raw.length === 0) throw new Error('Empty payload');
+
+    var transformed = transformApiData(raw);
+    if (transformed.length === 0) throw new Error('Zero valid stocks after transform');
+
+    STOCKS = transformed;
+    console.log('[Stocks] Live load OK — ' + STOCKS.length + ' stocks.');
+    _debugValidateStocks(STOCKS);
+
+    try {
+      sessionStorage.setItem(CACHE_KEY, JSON.stringify(STOCKS));
+      sessionStorage.setItem(STAMP_KEY, today);
+    } catch(_) {}
+
+  } catch(err) {
+    console.warn('[Stocks] Fetch failed (' + err.message + ') — using fallback (' + FALLBACK_STOCKS.length + ' stocks).');
+    STOCKS = FALLBACK_STOCKS;
+    if (bbc) bbc.textContent = '500 STOCKS · SCROLL TO ZOOM · DRAG TO EXPLORE';
+  }
+}
+
+// ── Debug validator — runs once after load, logs any malformed stocks ──
+function _debugValidateStocks(stocks) {
+  var bad = 0;
+  stocks.forEach(function(s, i) {
+    var issues = [];
+    if (!s.t || s.t === '???')             issues.push('missing t (ticker)');
+    if (!s.n || s.n === '???')             issues.push('missing n (name)');
+    if (!s.sec)                            issues.push('missing sec');
+    if (typeof s.w   !== 'number')         issues.push('w not number: ' + s.w);
+    if (typeof s.ytd !== 'number')         issues.push('ytd not number: ' + s.ytd);
+    if (typeof s.x   !== 'number')         issues.push('x not number: ' + s.x);
+    if (typeof s.y   !== 'number')         issues.push('y not number: ' + s.y);
+    if (typeof s.r   !== 'number')         issues.push('r not number: ' + s.r);
+    if (!s.col || !s.col.startsWith('#')) issues.push('bad col: ' + s.col);
+    if (issues.length) {
+      console.warn('[Stocks] Item[' + i + '] ' + (s.t||'?') + ': ' + issues.join(', '));
+      bad++;
+    }
+  });
+  if (bad === 0) console.log('[Stocks] ✅ All ' + stocks.length + ' stocks passed validation.');
+  else           console.warn('[Stocks] ⚠ ' + bad + ' / ' + stocks.length + ' stocks had issues.');
+}
+
+
+loadStockData().then(init);
+</script>
+</body>
+</html>
